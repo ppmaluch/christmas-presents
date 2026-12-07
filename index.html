@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo Secreto 🎄</title>
+<style>
+  :root {
+    --red: #b3261e; --red-dark: #8c1d18; --green: #1e6b45; --gold: #e8b84a;
+    --bg: #0f2a20; --card: #fffdf8; --ink: #2b2b2b; --muted: #6b6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: radial-gradient(circle at top, #1d4a37, var(--bg) 70%);
+    display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px;
+  }
+  .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .flake { position: absolute; top: -10px; color: #fff; opacity: .7; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+
+  .card {
+    position: relative; z-index: 1; width: 100%; max-width: 620px; background: var(--card);
+    border-radius: 18px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    border-top: 8px solid var(--red);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; color: var(--red); }
+  .sub { margin: 0 0 22px; color: var(--muted); }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .88rem; }
+  input, textarea {
+    width: 100%; padding: 10px 12px; border: 1.5px solid #ddd; border-radius: 10px;
+    font: inherit; background: #fff;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--green); }
+  textarea { min-height: 150px; resize: vertical; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px;
+    cursor: pointer; background: var(--green); color: #fff; transition: filter .15s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.big { width: 100%; margin-top: 22px; padding: 14px; font-size: 1.1rem; background: var(--red); }
+  button.ghost { background: transparent; color: var(--muted); border: 1.5px solid #ddd; }
+  button.small { padding: 6px 10px; font-size: .85rem; }
+  .error { color: var(--red); margin-top: 12px; font-weight: 600; }
+  .links { list-style: none; padding: 0; margin: 18px 0 0; }
+  .links li {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #eee;
+    border-radius: 10px; margin-bottom: 8px; background: #fff;
+  }
+  .links .name { flex: 1; font-weight: 600; }
+  .wa { background: #25d366; }
+  .notice {
+    background: #fff6e0; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px;
+    font-size: .92rem; margin-top: 16px;
+  }
+  .actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+
+  /* Reveal */
+  .reveal { text-align: center; }
+  .gift {
+    font-size: 110px; cursor: pointer; display: inline-block; margin: 20px 0; user-select: none;
+    animation: wiggle 1.6s ease-in-out infinite;
+  }
+  @keyframes wiggle { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-8deg) } 75% { transform: rotate(8deg) } }
+  .result { display: none; animation: pop .5s ease-out; }
+  .result.show { display: block; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  .receiver { font-size: 2.4rem; font-weight: 800; color: var(--green); margin: 8px 0 16px; }
+  .meta { color: var(--muted); }
+  .meta b { color: var(--ink); }
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) { .card { padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+
+<!-- ============ ORGANIZADOR ============ -->
+<main class="card hidden" id="organizer">
+  <h1>🎅 Amigo Secreto</h1>
+  <p class="sub">Escribe los participantes, haz el sorteo y manda a cada uno su enlace. Nadie (ni tú) ve quién le toca a quién.</p>
+
+  <div id="setup">
+    <label for="event">Nombre del evento</label>
+    <input id="event" placeholder="Navidad familia 2026">
+
+    <label for="date">Fecha del intercambio <span class="hint">(opcional)</span></label>
+    <input id="date" placeholder="24 de diciembre">
+
+    <label for="names">Participantes <span class="hint">— uno por línea</span></label>
+    <textarea id="names" placeholder="Ana&#10;Luis&#10;Marta&#10;Pedro"></textarea>
+
+    <label for="excl">Exclusiones <span class="hint">(opcional) — parejas que no se pueden tocar entre sí, una por línea: <code>Ana, Luis</code></span></label>
+    <textarea id="excl" style="min-height:80px" placeholder="Ana, Luis"></textarea>
+
+    <div class="error" id="error"></div>
+    <button class="big" id="draw">🎲 Hacer el sorteo</button>
+  </div>
+
+  <div id="done" class="hidden">
+    <h2 style="margin:0 0 4px">✅ ¡Sorteo hecho!</h2>
+    <p class="sub" style="margin:0">Manda a cada persona <b>su</b> enlace. Al abrirlo verá a quién le regala.</p>
+    <div class="notice">🤫 No abras los enlaces de los demás o te harás spoiler. Los enlaces se guardan en este navegador por si cierras la página.</div>
+    <ul class="links" id="links"></ul>
+    <div class="actions">
+      <button class="ghost" id="copyAll">📋 Copiar todos</button>
+      <button class="ghost" id="reset">🔄 Nuevo sorteo</button>
+    </div>
+  </div>
+</main>
+
+<!-- ============ REVELACIÓN ============ -->
+<main class="card reveal hidden" id="reveal">
+  <h1 id="rEvent">🎄 Amigo Secreto</h1>
+  <p class="sub">Hola <b id="rGiver"></b>, toca el regalo para descubrir a quién le regalas.</p>
+  <div class="gift" id="gift">🎁</div>
+  <div class="result" id="result">
+    <div>Te ha tocado regalarle a…</div>
+    <div class="receiver" id="rReceiver"></div>
+    <p class="meta" id="rDate"></p>
+    <p class="meta">🤫 ¡Shhh! Que no se entere nadie.</p>
+  </div>
+</main>
+
+<main class="card reveal hidden" id="invalid">
+  <h1>😕 Enlace no válido</h1>
+  <p class="sub">Este enlace está roto o incompleto. Pídele al organizador que te lo vuelva a mandar.</p>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE = 'amigo-secreto-v1';
+  const KEY = 'jingle-bells-2026'; // solo ofusca: evita que el nombre se lea a simple vista en la URL
+
+  // ---------- nieve ----------
+  for (let i = 0; i < 40; i++) {
+    const f = document.createElement('div');
+    f.className = 'flake';
+    f.textContent = '❄';
+    f.style.left = Math.random() * 100 + 'vw';
+    f.style.fontSize = 8 + Math.random() * 14 + 'px';
+    f.style.animationDuration = 6 + Math.random() * 10 + 's';
+    f.style.animationDelay = -Math.random() * 15 + 's';
+    $('snow').appendChild(f);
+  }
+
+  // ---------- codificación ----------
+  function encode(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    const k = new TextEncoder().encode(KEY);
+    const out = bytes.map((b, i) => b ^ k[i % k.length]);
+    let bin = '';
+    out.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decode(str) {
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+    const k = new TextEncoder().encode(KEY);
+    const bytes = Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ k[i % k.length]);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  // ---------- sorteo ----------
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  // Devuelve {giver: receiver} respetando que nadie se toque a sí mismo ni a sus exclusiones.
+  function draw(names, forbidden) {
+    const givers = shuffle([...names]);
+    const used = new Set();
+    const result = {};
+    function bt(i) {
+      if (i === givers.length) return true;
+      const g = givers[i];
+      for (const r of shuffle([...names])) {
+        if (r === g || used.has(r) || forbidden.has(g + '\u0000' + r)) continue;
+        used.add(r); result[g] = r;
+        if (bt(i + 1)) return true;
+        used.delete(r); delete result[g];
+      }
+      return false;
+    }
+    return bt(0) ? result : null;
+  }
+
+  function linkFor(payload) {
+    return location.origin + location.pathname + '#r=' + encode(payload);
+  }
+
+  // ---------- vista organizador ----------
+  function showLinks(state) {
+    $('setup').classList.add('hidden');
+    $('done').classList.remove('hidden');
+    const ul = $('links');
+    ul.innerHTML = '';
+    state.links.forEach(({ name, url }) => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.className = 'name';
+      span.textContent = name;
+      const copy = document.createElement('button');
+      copy.className = 'small';
+      copy.textContent = 'Copiar enlace';
+      copy.onclick = async () => {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = '¡Copiado!';
+        setTimeout(() => copy.textContent = 'Copiar enlace', 1500);
+      };
+      const wa = document.createElement('button');
+      wa.className = 'small wa';
+      wa.textContent = 'WhatsApp';
+      wa.onclick = () => {
+        const msg = `🎁 Hola ${name}! Aquí tienes tu amigo secreto${state.event ? ' para "' + state.event + '"' : ''}. Ábrelo cuando estés solo/a 🤫\n${url}`;
+        window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+      };
+      li.append(span, copy, wa);
+      ul.appendChild(li);
+    });
+  }
+
+  function initOrganizer() {
+    $('organizer').classList.remove('hidden');
+    const saved = localStorage.getItem(STORE);
+    if (saved) {
+      try { showLinks(JSON.parse(saved)); } catch { localStorage.removeItem(STORE); }
+    }
+
+    $('draw').onclick = () => {
+      const err = $('error');
+      err.textContent = '';
+      const names = $('names').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const lower = names.map(n => n.toLowerCase());
+      if (names.length < 3) return err.textContent = 'Hacen falta al menos 3 participantes.';
+      const dup = lower.find((n, i) => lower.indexOf(n) !== i);
+      if (dup) return err.textContent = `El nombre "${names[lower.indexOf(dup)]}" está repetido. Añade una inicial para distinguirlos.`;
+
+      const forbidden = new Set();
+      for (const line of $('excl').value.split('\n')) {
+        if (!line.trim()) continue;
+        const parts = line.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        if (parts.length !== 2) return err.textContent = `Exclusión mal escrita: "${line.trim()}". Usa el formato: Ana, Luis`;
+        const [a, b] = parts.map(p => names[lower.indexOf(p.toLowerCase())]);
+        if (!a || !b) return err.textContent = `En la exclusión "${line.trim()}" hay un nombre que no está en la lista.`;
+        forbidden.add(a + '\u0000' + b);
+        forbidden.add(b + '\u0000' + a);
+      }
+
+      const result = draw(names, forbidden);
+      if (!result) return err.textContent = 'Con esas exclusiones no hay forma de hacer el sorteo. Quita alguna.';
+
+      const event = $('event').value.trim();
+      const date = $('date').value.trim();
+      const state = {
+        event,
+        links: names.map(g => ({ name: g, url: linkFor({ g, r: result[g], e: event, d: date }) }))
+      };
+      localStorage.setItem(STORE, JSON.stringify(state));
+      showLinks(state);
+    };
+
+    $('copyAll').onclick = async () => {
+      const state = JSON.parse(localStorage.getItem(STORE));
+      await navigator.clipboard.writeText(state.links.map(l => `${l.name}: ${l.url}`).join('\n'));
+      $('copyAll').textContent = '¡Copiados!';
+      setTimeout(() => $('copyAll').textContent = '📋 Copiar todos', 1500);
+    };
+
+    $('reset').onclick = () => {
+      if (!confirm('¿Seguro? Los enlaces que ya hayas enviado dejarán de tener sentido.')) return;
+      localStorage.removeItem(STORE);
+      $('done').classList.add('hidden');
+      $('setup').classList.remove('hidden');
+    };
+  }
+
+  // ---------- vista revelación ----------
+  function initReveal(code) {
+    let p;
+    try { p = decode(code); } catch { p = null; }
+    if (!p || !p.g || !p.r) return $('invalid').classList.remove('hidden');
+
+    $('reveal').classList.remove('hidden');
+    if (p.e) $('rEvent').textContent = '🎄 ' + p.e;
+    $('rGiver').textContent = p.g;
+    $('rReceiver').textContent = p.r;
+    if (p.d) $('rDate').innerHTML = '📅 Fecha: <b></b>', $('rDate').querySelector('b').textContent = p.d;
+    $('gift').onclick = () => {
+      $('gift').classList.add('hidden');
+      $('result').classList.add('show');
+    };
+  }
+
+  const m = location.hash.match(/^#r=([\w-]+)$/);
+  m ? initReveal(m[1]) : initOrganizer();
+})();
+</script>
+</body>
+</html>
